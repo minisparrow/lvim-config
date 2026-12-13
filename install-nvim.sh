@@ -60,17 +60,28 @@ echo "[ok] $NVIM_VERSION detected"
 echo ""
 echo "--- Installing dependencies ---"
 
-if command -v apt-get &>/dev/null; then
-    sudo apt-get update -qq
-    sudo apt-get install -y -qq ripgrep fd-find git gcc make curl
-elif command -v dnf &>/dev/null; then
-    sudo dnf install -y ripgrep fd-find git gcc make curl
-elif command -v pacman &>/dev/null; then
-    sudo pacman -S --noconfirm ripgrep fd git gcc make curl
-elif command -v brew &>/dev/null; then
-    brew install ripgrep fd git lazygit
+missing_deps=()
+for dep in rg git gcc make curl; do
+    command -v "$dep" &>/dev/null || missing_deps+=("$dep")
+done
+command -v fd &>/dev/null || command -v fdfind &>/dev/null || missing_deps+=(fd)
+
+if ((${#missing_deps[@]})); then
+    if command -v apt-get &>/dev/null; then
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ripgrep fd-find git gcc make curl
+    elif command -v dnf &>/dev/null; then
+        sudo dnf install -y ripgrep fd-find git gcc make curl
+    elif command -v pacman &>/dev/null; then
+        sudo pacman -S --noconfirm ripgrep fd git gcc make curl
+    elif command -v brew &>/dev/null; then
+        brew install ripgrep fd git
+    else
+        echo "ERROR: Missing dependencies: ${missing_deps[*]}. Install them and rerun."
+        exit 1
+    fi
 else
-    echo "WARNING: Unknown package manager. Please install ripgrep, fd, git, gcc, make manually."
+    echo "[ok] Required dependencies already available"
 fi
 
 # lazygit
@@ -86,7 +97,8 @@ if ! command -v lazygit &>/dev/null; then
     if [[ -n "$LAZYGIT_ARCH" ]]; then
         curl -Lo /tmp/lazygit.tar.gz "https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_${LAZYGIT_VERSION}_Linux_${LAZYGIT_ARCH}.tar.gz"
         tar xf /tmp/lazygit.tar.gz -C /tmp lazygit
-        sudo install /tmp/lazygit /usr/local/bin/
+        mkdir -p "${HOME}/.local/bin"
+        install /tmp/lazygit "${HOME}/.local/bin/"
         rm -f /tmp/lazygit /tmp/lazygit.tar.gz
     fi
 fi
